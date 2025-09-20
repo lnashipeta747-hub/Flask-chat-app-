@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ConnectHub - Secure Messaging Platform</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #333;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    
+    /* Butterfly animation */
+    .butterfly {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.85;
+      filter: brightness(1.2);
+    }
+    
+    .butterfly::before, .butterfly::after {
+      content: '';
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: var(--butterfly-color, linear-gradient(135deg, #ff6b6b 0%, #ff8e8e 100%));
+      border-radius: 50% 50% 50% 0;
+      transform-origin: bottom right;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.2);
+    }
+    
+    .butterfly::before {
+      transform: rotate(45deg) scale(0.6);
+      left: -5px;
+    }
+    
+    .butterfly::after {
+      transform: rotate(-45deg) scale(0.6);
+      right: -5px;
+    }
+    
+    @keyframes butterflyFly {
+      0% {
+        transform: translate(0, 0) rotate(0deg);
+        opacity: 0;
+      }
+      10% {
+        opacity: 0.85;
+      }
+      90% {
+        opacity: 0.85;
+      }
+      100% {
+        transform: translate(var(--tx), var(--ty)) rotate(var(--r));
+        opacity: 0;
+      }
+    }
+    
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 1200px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.2);
+      position: relative;
+      z-index: 1;
+    }
+    
+    /* Auth Container Styles */
+    .auth-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 2000;
+    }
+    
+    .auth-box {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+      width: 400px;
+      max-width: 90%;
+      overflow: hidden;
+      animation: fadeIn 0.5s ease;
+    }
+    
+    .auth-header {
+      background: linear-gradient(135deg, #2c3e50 0%, #4a6491 100%);
+      color: white;
+      padding: 25px;
+      text-align: center;
+    }
+    
+    .auth-header h2 {
+      margin: 0;
+      font-weight: 600;
+      font-size: 24px;
+    }
+    
+    .auth-tabs {
+      display: flex;
+      background: #34495e;
+    }
+    
+    .auth-tab {
+      flex: 1;
+      padding: 15px;
+      text-align: center;
+      color: #ecf0f1;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-weight: 500;
+    }
+    
+    .auth-tab.active {
+      background: #2c3e50;
+      border-bottom: 3px solid #3498db;
+    }
+    
+    .auth-form {
+      padding: 25px;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+      position: relative;
+    }
+    
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 500;
+      color: #2c3e50;
+    }
+    
+    .input-with-icon {
+      position: relative;
+    }
+    
+    .input-icon {
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #7f8c8d;
+    }
+    
+    .form-control {
+      width: 100%;
+      padding: 12px 15px 12px 45px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 16px;
+      transition: all 0.3s;
+    }
+    
+    .form-control:focus {
+      border-color: #3498db;
+      box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+      outline: none;
+    }
+    
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #3498db 0%, #2c3e50 100%);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #2980b9 0%, #243342 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+    
+    .auth-footer {
+      text-align: center;
+      margin-top: 20px;
+      color: #7f8c8d;
+      font-size: 14px;
+    }
+    
+    .auth-footer a {
+      color: #3498db;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    .password-toggle {
+      position: absolute;
+      right: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      color: #7f8c8d;
+    }
+    
+    .terms {
+      display: flex;
+      align-items: center;
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    
+    .terms input {
+      margin-right: 10px;
+    }
+    
+    .terms a {
+      color: #3498db;
+      text-decoration: none;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    /* Main app styles */
+    header {
+      background: #2c3e50;
+      color: white;
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .logo {
+      font-size: 1.5rem;
+      font-weight: bold;
+    }
+    
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    #username-display {
+      font-weight: bold;
+    }
+    
+    .logout-btn {
+      background: #e74c3c;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    
+    .main-content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    
+    .sidebar {
+      width: 250px;
+      background: #34495e;
+      color: white;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    
+    .sidebar-section {
+      margin-bottom: 20px;
+    }
+    
+    .sidebar h3 {
+      margin-bottom: 10px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    .room-list, .user-list, .private-chats {
+      list-style: none;
+    }
+    
+    .room-list li, .user-list li, .private-chats li {
+      padding: 8px 10px;
+      margin-bottom: 5px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    
+    .room-list li:hover, .user-list li:hover, .private-chats li:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    
+    .room-list li.active {
+      background: #3498db;
+    }
+    
+    .chat-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid #eee;
+    }
+    
+    .chat-header {
+      padding: 15px;
+      background: #ecf0f1;
+      border-bottom: 1px solid #ddd;
+      font-weight: bold;
+    }
+    
+    #chat-box {
+      flex: 1;
+      padding: 15px;
+      overflow-y: auto;
+      background: #fafafa;
+    }
+    
+    .message {
+      margin-bottom: 15px;
+      padding: 10px;
+      border-radius: 8px;
+      max-width: 80%;
+    }
+    
+    .my-message {
+      background: #3498db;
+      color: white;
+      margin-left: auto;
+    }
+    
+    .other-message {
+      background: #e0e0e0;
+      color: #333;
+    }
+    
+    .system-message {
+      background: #f39c12;
+      color: white;
+      text-align: center;
+      max-width: 100%;
+    }
+    
+    .message-username {
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+    
+    .message-time {
+      font-size: 0.8rem;
+      opacity: 0.8;
+      margin-top: 5px;
+      display: block;
+    }
+    
+    .attachment {
+      margin-top: 8px;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      display: inline-block;
+    }
+    
+    .attachment a {
+      color: inherit;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    
+    .attachment-icon {
+      font-size: 1.2rem;
+    }
+    
+    .input-area {
+      padding: 15px;
+      background: #ecf0f1;
+      border-top: 1px solid #ddd;
+      display: flex;
+      gap: 10px;
+    }
+    
+    #message-input {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      resize: none;
+      height: 50px;
+    }
+    
+    .file-upload {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    #file-input {
+      display: none;
+    }
+    
+    .file-label {
+      padding: 12px;
+      background: #95a5a6;
+      color: white;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    
+    #send-btn {
+      padding: 12px 20px;
+      background: #2ecc71;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    
+    #send-btn:hover {
+      background: #27ae60;
+    }
+    
+    .selected-file {
+      margin-top: 10px;
+      padding: 8px;
+      background: #d4edda;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .remove-file {
+      color: #721c24;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    
+    .private-room-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .leave-private {
+      padding: 5px 10px;
+      background: #e74c3c;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Butterfly elements will be added here by JavaScript -->
+  
+  <!-- Auth Container -->
+  <div class="auth-container" id="auth-container">
+    <div class="auth-box">
+      <div class="auth-header">
+        <h2>Welcome to ConnectHub</h2>
+        <p>Secure messaging platform</p>
+      </div>
+      
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="login-tab">Login</div>
+        <div class="auth-tab" id="register-tab">Register</div>
+      </div>
+      
+      <div class="auth-form">
+        <!-- Login Form -->
+        <form id="login-form">
+          <div class="form-group">
+            <label for="login-email">Email Address</label>
+            <div class="input-with-icon">
+              <i class="fas fa-envelope input-icon"></i>
+              <input type="email" id="login-email" class="form-control" placeholder="Enter your email" required>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <div class="input-with-icon">
+              <i class="fas fa-lock input-icon"></i>
+              <input type="password" id="login-password" class="form-control" placeholder="Enter your password" required>
+              <i class="fas fa-eye password-toggle" id="login-password-toggle"></i>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <button type="submit" class="btn-primary">Sign In</button>
+          </div>
+          
+          <div class="auth-footer">
+            <a href="#" id="forgot-password">Forgot your password?</a>
+          </div>
+        </form>
+        
+        <!-- Register Form -->
+        <form id="register-form" class="hidden">
+          <div class="form-group">
+            <label for="register-name">Full Name</label>
+            <div class="input-with-icon">
+              <i class="fas fa-user input-icon"></i>
+              <input type="text" id="register-name" class="form-control" placeholder="Enter your full name" required>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label for="register-email">Email Address</label>
+            <div class="input-with-icon">
+              <i class="fas fa-envelope input-icon"></i>
+              <input type="email" id="register-email" class="form-control" placeholder="Enter your email" required>
+            </div>
+          </div>
+          
+          <div class="form-group">
+            <label for="register-password">Password</label>
+            <div class="input-with-icon">
+              <i class="fas fa-lock input-icon"></i>
+              <input type="password" id="register-password" class="form-control" placeholder="Create a password" required>
+              <i class="fas fa-eye password-toggle" id="register-password-toggle"></i>
+            </div>
+            <small>Must be at least 8 characters</small>
+          </div>
+          
+          <div class="form-group">
+            <label for="register-confirm-password">Confirm Password</label>
+            <div class="input-with-icon">
+              <i class="fas fa-lock input-icon"></i>
+              <input type="password" id="register-confirm-password" class="form-control" placeholder="Confirm your password" required>
+            </div>
+          </div>
+          
+          <div class="terms">
+            <input type="checkbox" id="terms-agree" required>
+            <label for="terms-agree">I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></label>
+          </div>
+          
+          <div class="form-group">
+            <button type="submit" class="btn-primary">Create Account</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  
+  <div class="container hidden" id="app-container">
+    <header>
+      <div class="logo">ConnectHub</div>
+      <div class="user-info">
+        <span id="username-display">Not connected</span>
+        <button class="logout-btn" id="logout-btn">Logout</button>
+      </div>
+    </header>
+    
+    <div class="main-content">
+      <div class="sidebar">
+        <div class="sidebar-section">
+          <h3>Rooms</h3>
+          <ul class="room-list">
+            <li class="active" data-room="general">General</li>
+            <li data-room="random">Random</li>
+            <li data-room="support">Support</li>
+          </ul>
+        </div>
+        
+        <div class="sidebar-section">
+          <h3>Online Users</h3>
+          <ul class="user-list" id="online-users">
+            <li>Loading...</li>
+          </ul>
+        </div>
+        
+        <div class="sidebar-section">
+          <h3>Private Chats</h3>
+          <ul class="private-chats" id="private-chats-list">
+            <li>No private chats</li>
+          </ul>
+        </div>
+      </div>
+      
+      <div class="chat-container">
+        <div class="chat-header">
+          <div id="current-room">General</div>
+          <div id="private-room-header" class="private-room-header" style="display: none;">
+            <span id="private-with">Private chat with User</span>
+            <button class="leave-private" id="leave-private-btn">Leave</button>
+          </div>
+        </div>
+        
+        <div id="chat-box"></div>
+        
+        <div class="input-area">
+          <textarea id="message-input" placeholder="Type your message..." rows="1"></textarea>
+          
+          <div class="file-upload">
+            <input type="file" id="file-input">
+            <label for="file-input" class="file-label">
+              <span class="attachment-icon">📎</span>
+            </label>
+          </div>
+          
+          <button id="send-btn">Send</button>
+        </div>
+        
+        <div id="file-preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // Create butterfly animation
+      function createButterflies() {
+        const butterflyCount = 15;
+        
+        for (let i = 0; i < butterflyCount; i++) {
+          setTimeout(() => {
+            createButterfly();
+          }, i * 2000);
+        }
+        
+        setInterval(createButterfly, 5000);
+      }
+      
+      function createButterfly() {
+        const butterfly = document.createElement('div');
+        butterfly.className = 'butterfly';
+        
+        // Random butterfly color variations
+        const colorSchemes = [
+          'linear-gradient(135deg, #ff6b6b 0%, #ff8e8e 100%)', // Pink/red
+          'linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%)', // Teal
+          'linear-gradient(135deg, #ffd93d 0%, #ff9a3d 100%)', // Yellow/orange
+          'linear-gradient(135deg, #6a11cb 0%, #2575fc 100%)', // Purple/blue
+          'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)'  // Pink/purple
+        ];
+        
+        const randomColor = colorSchemes[Math.floor(Math.random() * colorSchemes.length)];
+        
+        // Apply random color
+        butterfly.style.setProperty('--butterfly-color', randomColor);
+        
+        // Random start position
+        const startX = Math.random() * window.innerWidth;
+        const startY = Math.random() * window.innerHeight;
+        
+        // Random end position with larger movement range
+        const endX = startX + (Math.random() * 800 - 400);
+        const endY = startY + (Math.random() * 800 - 400);
+        
+        // Random rotation
+        const rotation = Math.random() * 360;
+        
+        // Set initial position
+        butterfly.style.left = `${startX}px`;
+        butterfly.style.top = `${startY}px`;
+        
+        // Set CSS variables for animation
+        butterfly.style.setProperty('--tx', `${endX - startX}px`);
+        butterfly.style.setProperty('--ty', `${endY - startY}px`);
+        butterfly.style.setProperty('--r', `${rotation}deg`);
+        
+        // Add animation with slightly faster speed
+        butterfly.style.animation = `butterflyFly ${8 + Math.random() * 7}s linear forwards`;
+        
+        document.body.appendChild(butterfly);
+        
+        // Remove butterfly after animation completes
+        setTimeout(() => {
+          if (butterfly.parentNode) {
+            butterfly.parentNode.removeChild(butterfly);
+          }
+        }, 15000);
+      }
+      
+      // Start butterfly animation
+      createButterflies();
+      
+      // Auth elements
+      const authContainer = document.getElementById('auth-container');
+      const appContainer = document.getElementById('app-container');
+      const loginTab = document.getElementById('login-tab');
+      const registerTab = document.getElementById('register-tab');
+      const loginForm = document.getElementById('login-form');
+      const registerForm = document.getElementById('register-form');
+      const loginPasswordToggle = document.getElementById('login-password-toggle');
+      const registerPasswordToggle = document.getElementById('register-password-toggle');
+      const logoutBtn = document.getElementById('logout-btn');
+      
+      // Toggle between login and register forms
+      loginTab.addEventListener('click', () => {
+        loginTab.classList.add('active');
+        registerTab.classList.remove('active');
+        loginForm.classList.remove('hidden');
+        registerForm.classList.add('hidden');
+      });
+      
+      registerTab.addEventListener('click', () => {
+        registerTab.classList.add('active');
+        loginTab.classList.remove('active');
+        registerForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      });
+      
+      // Toggle password visibility
+      loginPasswordToggle.addEventListener('click', () => {
+        const passwordInput = document.getElementById('login-password');
+        if (passwordInput.type === 'password') {
+          passwordInput.type = 'text';
+          loginPasswordToggle.classList.remove('fa-eye');
+          loginPasswordToggle.classList.add('fa-eye-slash');
+        } else {
+          passwordInput.type = 'password';
+          loginPasswordToggle.classList.remove('fa-eye-slash');
+          loginPasswordToggle.classList.add('fa-eye');
+        }
+      });
+      
+      registerPasswordToggle.addEventListener('click', () => {
+        const passwordInput = document.getElementById('register-password');
+        if (passwordInput.type === 'password') {
+          passwordInput.type = 'text';
+          registerPasswordToggle.classList.remove('fa-eye');
+          registerPasswordToggle.classList.add('fa-eye-slash');
+        } else {
+          passwordInput.type = 'password';
+          registerPasswordToggle.classList.remove('fa-eye-slash');
+          registerPasswordToggle.classList.add('fa-eye');
+        }
+      });
+      
+      // Handle login form submission
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+        
+        // Simulate authentication (in a real app, this would call your backend)
+        if (email && password) {
+          // Hide auth container and show app
+          authContainer.style.display = 'none';
+          appContainer.classList.remove('hidden');
+          
+          // Set username from email
+          const username = email.split('@')[0];
+          document.getElementById('username-display').textContent = username;
+          
+          // Initialize the chat app
+          initChatApp(username);
+        }
+      });
+      
+      // Handle register form submission
+      registerForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('register-name').value;
+        const email = document.getElementById('register-email').value;
+        const password = document.getElementById('register-password').value;
+        const confirmPassword = document.getElementById('register-confirm-password').value;
+        
+        // Simple validation
+        if (password !== confirmPassword) {
+          alert('Passwords do not match');
+          return;
+        }
+        
+        if (password.length < 8) {
+          alert('Password must be at least 8 characters');
+          return;
+        }
+        
+        // Simulate registration (in a real app, this would call your backend)
+        if (name && email && password) {
+          // Hide auth container and show app
+          authContainer.style.display = 'none';
+          appContainer.classList.remove('hidden');
+          
+          // Set username from name
+          document.getElementById('username-display').textContent = name;
+          
+          // Initialize the chat app
+          initChatApp(name);
+        }
+      });
+      
+      // Handle logout
+      logoutBtn.addEventListener('click', () => {
+        // Show auth container and hide app
+        authContainer.style.display = 'flex';
+        appContainer.classList.add('hidden');
+        
+        // Reset forms
+        loginForm.reset();
+        registerForm.reset();
+        
+        // Disconnect socket if connected
+        if (socket) {
+          socket.disconnect();
+        }
+      });
+      
+      // DOM elements for chat
+      const usernameDisplay = document.getElementById('username-display');
+      const messageInput = document.getElementById('message-input');
+      const sendBtn = document.getElementById('send-btn');
+      const chatBox = document.getElementById('chat-box');
+      const fileInput = document.getElementById('file-input');
+      const filePreview = document.getElementById('file-preview');
+      const onlineUsersList = document.getElementById('online-users');
+      const privateChatsList = document.getElementById('private-chats-list');
+      const roomListItems = document.querySelectorAll('.room-list li');
+      const currentRoomDisplay = document.getElementById('current-room');
+      const privateRoomHeader = document.getElementById('private-room-header');
+      const privateWithDisplay = document.getElementById('private-with');
+      const leavePrivateBtn = document.getElementById('leave-private-btn');
+      
+      // App state
+      let socket;
+      let currentUser = '';
+      let currentRoom = 'general';
+      let currentPrivateRoom = null;
+      let selectedFile = null;
+      
+      // Initialize chat app
+      function initChatApp(username) {
+        currentUser = username;
+        
+        // Connect to server
+        socket = io();
+        
+        // Socket event handlers
+        socket.on('connect', function() {
+          console.log('Connected to server');
+        });
+        
+        socket.on('disconnect', function() {
+          console.log('Disconnected from server');
+        });
+        
+        socket.on('server_message', function(data) {
+          addMessageToChat(data, false);
+        });
+        
+        socket.on('user_joined', function(data) {
+          addSystemMessage(`${data.username} joined the room`);
+          updateUserList();
+        });
+        
+        socket.on('user_left', function(data) {
+          addSystemMessage(`${data.username} left the room`);
+          updateUserList();
+        });
+        
+        socket.on('room_history', function(data) {
+          chatBox.innerHTML = '';
+          data.messages.forEach(msg => {
+            addMessageToChat(msg, msg.username === currentUser);
+          });
+        });
+        
+        socket.on('user_list', function(data) {
+          if (data.room === currentRoom) {
+            onlineUsersList.innerHTML = '';
+            if (data.users.length === 0) {
+              onlineUsersList.innerHTML = '<li>No users online</li>';
+            } else {
+              data.users.forEach(user => {
+                const li = document.createElement('li');
+                li.textContent = user;
+                if (user !== currentUser) {
+                  li.addEventListener('click', () => startPrivateChat(user));
+                }
+                onlineUsersList.appendChild(li);
+              });
+            }
+          }
+        });
+        
+        socket.on('private_room_invite', function(data) {
+          const confirmJoin = confirm(`${data.from_user} invited you to a private chat. Join?`);
+          if (confirmJoin) {
+            socket.emit('join_private_room', { room_id: data.room_id });
+          }
+        });
+        
+        socket.on('private_room_history', function(data) {
+          currentPrivateRoom = data.room_id;
+          currentRoomDisplay.style.display = 'none';
+          privateRoomHeader.style.display = 'flex';
+          privateWithDisplay.textContent = `Private chat with ${data.with_user}`;
+          
+          chatBox.innerHTML = '';
+          data.messages.forEach(msg => {
+            addMessageToChat(msg, msg.username === currentUser);
+          });
+        });
+        
+        socket.on('left_private_room', function() {
+          leavePrivateChat();
+        });
+        
+        socket.on('error', function(data) {
+          alert('Error: ' + data.message);
+        });
+        
+        // UI event handlers
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', function(e) {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+          }
+        });
+        
+        fileInput.addEventListener('change', handleFileSelect);
+        
+        roomListItems.forEach(item => {
+          item.addEventListener('click', function() {
+            if (currentPrivateRoom) {
+              leavePrivateChat();
+            }
+            
+            const room = this.getAttribute('data-room');
+            joinRoom(room);
+            
+            // Update active room highlight
+            roomListItems.forEach(li => li.classList.remove('active'));
+            this.classList.add('active');
+          });
+        });
+        
+        leavePrivateBtn.addEventListener('click', leavePrivateChat);
+        
+        // Join default room
+        joinRoom('general');
+      }
+      
+      // Join a room
+      function joinRoom(room) {
+        currentRoom = room;
+        currentRoomDisplay.textContent = room.charAt(0).toUpperCase() + room.slice(1);
+        socket.emit('join', { username: currentUser, room: room });
+      }
+      
+      // Send message
+      function sendMessage() {
+        const message = messageInput.value.trim();
+        if (message || selectedFile) {
+          const messageData = {
+            message: message,
+            is_private: !!currentPrivateRoom,
+            attachment: selectedFile
+          };
+          
+          socket.emit('client_message', messageData);
+          messageInput.value = '';
+          
+          // Clear file selection
+          if (selectedFile) {
+            selectedFile = null;
+            filePreview.innerHTML = '';
+            fileInput.value = '';
+          }
+        }
+      }
+      
+      // Handle file selection
+      function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        // Check file size (max 10MB)
+        if (file.size > 10 * 1024 * 1024) {
+          alert('File size too large. Maximum is 10MB.');
+          return;
+        }
+        
+        // Create FormData and upload
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        fetch('/upload', {
+          method: 'POST',
+          body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            selectedFile = {
+              original_name: data.filename,
+              url: data.url,
+              type: data.filename.split('.').pop().toLowerCase()
+            };
+            
+            // Show file preview
+            filePreview.innerHTML = `
+              <div class="selected-file">
+                <span>${data.filename}</span>
+                <span class="remove-file" onclick="clearFile()">×</span>
+              </div>
+            `;
+          } else {
+            alert('Error uploading file: ' + data.error);
+          }
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('Error uploading file');
+        });
+      }
+      
+      // Clear selected file
+      function clearFile() {
+        selectedFile = null;
+        filePreview.innerHTML = '';
+        fileInput.value = '';
+      }
+      
+      // Add message to chat
+      function addMessageToChat(data, isMyMessage) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${isMyMessage ? 'my-message' : 'other-message'}`;
+        
+        let messageHTML = '';
+        if (data.username) {
+          messageHTML += `<div class="message-username">${data.username}</div>`;
+        }
+        
+        messageHTML += `<div class="message-text">${data.message || ''}</div>`;
+        
+        if (data.attachment) {
+          let icon = '📄';
+          if (['png', 'jpg', 'jpeg', 'gif'].includes(data.attachment.type)) {
+            icon = '🖼️';
+          } else if (data.attachment.type === 'pdf') {
+            icon = '📕';
+          } else if (['doc', 'docx'].includes(data.attachment.type)) {
+            icon = '📝';
+          }
+          
+          messageHTML += `
+            <div class="attachment">
+              <a href="${data.attachment.url}" target="_blank">
+                <span class="attachment-icon">${icon}</span>
+                ${data.attachment.original_name}
+              </a>
+            </div>
+          `;
+        }
+        
+        messageHTML += `<span class="message-time">${data.timestamp || ''}</span>`;
+        messageDiv.innerHTML = messageHTML;
+        
+        chatBox.appendChild(messageDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+      
+      // Add system message
+      function addSystemMessage(message) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message system-message';
+        messageDiv.textContent = message;
+        chatBox.appendChild(messageDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+      
+      // Update user list
+      function updateUserList() {
+        socket.emit('get_users', { room: currentRoom });
+      }
+      
+      // Start private chat
+      function startPrivateChat(username) {
+        if (currentPrivateRoom) {
+          leavePrivateChat();
+        }
+        socket.emit('create_private_room', { username: username });
+      }
+      
+      // Leave private chat
+      function leavePrivateChat() {
+        socket.emit('leave_private_room');
+        currentPrivateRoom = null;
+        privateRoomHeader.style.display = 'none';
+        currentRoomDisplay.style.display = 'block';
+        joinRoom(currentRoom);
+      }
+      
+      // Make clearFile function available globally
+      window.clearFile = clearFile;
+    });
+  </script>
+</body>
+</html>
